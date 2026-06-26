@@ -151,12 +151,12 @@ end
 
 CreateFolders()
 
--- // LOAD MENU EARLY
+-- // LOAD MENU LOGIC
 task.spawn(function()
-    local MenuUrl = "https://raw.githubusercontent.com/xcas57951-sketch/gui/refs/heads/main/ZenithMenu.lua"
+    local MenuUrl = "https://raw.githubusercontent.com/xcas57951-sketch/gui/master/ZenithMenu.lua"
     local MenuFunc = loadstring(game:HttpGet(MenuUrl))
     if MenuFunc then
-        MenuFunc(flags)
+        MenuFunc(nil, flags)
     end
 end)
 
@@ -2241,3 +2241,6 @@ MiscEntity:NewClass({
         return Object.CFrame.p
     end
 })
+
+-- // INITIALIZE MENU UI
+loadstring(game:HttpGet("https://raw.githubusercontent.com/xcas57951-sketch/gui/master/ZenithMenu.lua"))()(nil, flags)
