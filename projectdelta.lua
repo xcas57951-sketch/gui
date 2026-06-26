@@ -332,7 +332,7 @@ Utils.GetItemIcon = LPH_NO_VIRTUALIZE(function(self, Name)
         writefile("zenith/icons/"..Name..".png", game:HttpGet(ImageLink))
     end
 
-    return getcustomasset("zenith/icons"..Name..".png")
+    return getcustomasset("zenith/icons/"..Name..".png")
 end)
 
 Utils.IsVisible = LPH_NO_VIRTUALIZE(function(self, Destination, Origin)
@@ -367,6 +367,8 @@ Utils.UpdateViewmodel = LPH_NO_VIRTUALIZE(function(self, Viewmodel)
     if not Viewmodel then
         Viewmodel = Player.Viewmodel.Instance
     end
+
+    if not Viewmodel then return end
 
     if flags["Custom Viewmodel"] then do
         
@@ -437,6 +439,16 @@ end)
 
 Utils.WorldToScreen = LPH_NO_VIRTUALIZE(function(self, Position)
     return Camera:WorldToScreenPoint(Position)
+end)
+
+Utils.Pitch = LPH_NO_VIRTUALIZE(function(self, pitch)
+    local Character = Client.Character
+    if not Character then return end
+    local UpperTorso = Character:FindFirstChild("UpperTorso")
+    if not UpperTorso then return end
+    local Neck = UpperTorso:FindFirstChild("Neck")
+    if not Neck then return end
+    Neck.C0 = CFrame.new(0, 1, 0, -1, 0, 0, 0, 0, 1, 0, 1, 0) * CFrame.Angles(-pitch, 0, 0)
 end)
 
 Utils.WorldToViewport = LPH_NO_VIRTUALIZE(function(self, Position)
@@ -721,7 +733,7 @@ BaseEntity.Functions.Update = LPH_NO_VIRTUALIZE(function(self)
     local Transparency = self.Status.Alive and 0 or 1 
     local BottomBounds = 6
 
-    if (self.AI and flags["AI ESP"]) or (not self.AI and flags["Player ESP"]) and self.Status.Alive then
+    if ((self.AI and flags["AI ESP"]) or (not self.AI and flags["Player ESP"])) and self.Status.Alive then
         if self.Status.OnScreen then
 
             -- // Setup Size & Position 
@@ -1462,24 +1474,23 @@ Player.Viewmodel = {};
 Connections:Connect(Camera.ChildAdded, LPH_NO_VIRTUALIZE(function(Child)
     task.spawn(function()
         if string.lower(Child.Name) ~= "viewmodel" then
-            return     
+            return
         end
 
-        Player.Viewmodel.Instance = Child 
+        Player.Viewmodel.Instance = Child
+        Utils:UpdateViewmodel(Child)
     end)
-
-    Utils:UpdateViewmodel()
 end))
-local nextSwing 
+local nextSwing = 0
 local MeleeInflict = ReplicatedStorage.Remotes:WaitForChild("MeleeInflict")
 local MeleeReplicate = ReplicatedStorage.Remotes.MeleeReplicate
 local meleeHit = LPH_JIT_MAX(function(hitModel, hitInstance)
-    if not (Player.EquippedItem and Player.Equipped.useModuleName == "MeleeWeaponDefault") then
-        return 
+    if not (Player.EquippedItem and Player.EquippedItem.useModuleName == "MeleeWeaponDefault") then
+        return
     end
 
     if tick() < nextSwing then
-        return 
+        return
     end
 
     local EquippedItem = Player.EquippedItem
@@ -1624,7 +1635,12 @@ Connections:Connect(RunService.RenderStepped, LPH_NO_VIRTUALIZE(function(Delta)
 
     Visuals.CrosshairContainer.Rotation = flags["Rotate Crosshair"] and (tick() * 120 % 360) or 0 
 
-    -- // Misc Entity 
+    -- // Viewmodel Chams (update every frame)
+    if flags["Custom Viewmodel"] and Player.Viewmodel.Instance then
+        Utils:UpdateViewmodel(Player.Viewmodel.Instance)
+    end
+
+    -- // Misc Entity
     for Object, Data in MiscEntity.Cache do
         task.spawn(function()
             if tick() - Data.LastUpdate > 0.025 then
@@ -1663,7 +1679,10 @@ Connections:Connect(RunService.RenderStepped, LPH_NO_VIRTUALIZE(function(Delta)
         end)
     end
 
-    Player.EquippedItem = ReplicatedStorage.Players[Client.Name].Status.GameplayVariables.EquippedTool.Value
+    local _ok, _eq = pcall(function()
+        return ReplicatedStorage.Players[Client.Name].Status.GameplayVariables.EquippedTool.Value
+    end)
+    if _ok then Player.EquippedItem = _eq end
 
     local Character = Client.Character 
     local Humanoid = Character and Character:FindFirstChildOfClass("Humanoid")
@@ -1807,8 +1826,8 @@ do
                     end
 
                     if tick() - Player.FlyhackViolationStart >= 3 then
-                        Player.FlyhackViolationStart = nil 
-                        task.wait(3)
+                        Player.FlyhackViolationStart = nil
+                        task.spawn(function() task.wait(3) end)
                     end
 
                     Root.Velocity = Vector3.new(Root.Velocity.X, 30, Root.Velocity.Z)
@@ -1822,13 +1841,15 @@ do
             Desync[1] = Root.CFrame 
             Desync[2] = Root.AssemblyLinearVelocity
 
-            local Offset = Desync.Real
+            local Offset = Desync[1]
 
-            if flags["Underground AA"] and flags["Underground AA Key"].Active then
-                Offset *= CFrame.new(0,-2,0) * CFrame.Angles(math.pi,0,0)
+            if flags["Underground AA"] and flags["Underground AA Key"].Active and Offset then
+                Offset = Offset * CFrame.new(0,-2,0) * CFrame.Angles(math.pi,0,0)
             end
 
-            Root.CFrame = Offset 
+            if Offset then
+                Root.CFrame = Offset
+            end
             
             if flags["Visualize Desync"] then
                 local Vis = Game:CreateVisualizer()
@@ -1888,7 +1909,7 @@ HitEvent.Event:Connect(LPH_NO_VIRTUALIZE(function(HitInstance)
 
     if flags["Hitmarkers"] then
         local Hitmarker = Utils:Instance("ImageLabel", {
-            Parent = Visuals.FOVContainer,
+            Parent = Visuals.FOVSpace,
             BackgroundTransparency = 1,
             Size = UDim2.new(0,25,0,25),
             Visible = false,
@@ -2079,12 +2100,12 @@ do
             local Destination = BaseEntity.TargetPart.Position
             
             if flags["Third Person"] and flags['Third Person Key'].Active then
-                Origin = Client.Character.Head 
+                Origin = Client.Character.Head.Position
             end
-            
+
             if flags["Manipulation"] then
                 local ManipRange = 5
-                Origin = Origin + CFrame.new(0, 0, ManipRange)
+                Origin = Origin + Vector3.new(0, 0, ManipRange)
             end
 
             Args[AimpartKey] = {
