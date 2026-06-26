@@ -140,7 +140,7 @@ Assets.Hitsounds = {
 Assets.ItemIcons = {}
 
 
-local Library = loadstring(DataModel:HttpGet("https://raw.githubusercontent.com/xcas57951-sketch/gui/master/ZenithLib.lua"))()
+local Library = loadstring(DataModel:HttpGet("https://raw.githubusercontent.com/xcas57951-sketch/gui/refs/heads/main/ZenithMenu.lua"))()
 local flags = Library.Flags 
 
 for Index, Value in Library.Folders do
